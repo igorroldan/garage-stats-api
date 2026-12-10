@@ -33,6 +33,9 @@ Build a **Data Engineering + Back-end** portfolio project that simulates the ana
 
 ```text
 garage-stats-api/                # repository root (local folder with the same name)
+├── .github/
+│   └── workflows/
+│       └── tests.yml            # CI: pytest on every push/PR, Python 3.12
 ├── app/
 │   ├── __init__.py
 │   ├── main.py                  # FastAPI instance, healthcheck, 503 handler and public routes
@@ -62,7 +65,7 @@ garage-stats-api/                # repository root (local folder with the same n
 └── README.md
 ```
 
-> CI (`.github/workflows/`) is out of the initial scope; if added, it comes later in a separate commit.
+> CI was added after the initial delivery, in a separate commit (see section 4.4).
 
 ---
 
@@ -168,3 +171,4 @@ All endpoints read the **same OBT** (keeping the One Big Table concept); they di
 * `test_privacy.py`: no PII column, no ID column (`id`/`*_id`), columns exactly equal to an allowlist (a new column requires review), every group with `total_occurrences >= K_ANONYMITY_MIN`, small groups that exist in the source do not appear in the Parquet, no PII value from the source appears in the Parquet, and metrics within valid ranges.
 * Tests do not compare averages against exact values, because of the rounding rules (section 4.2).
 * Starlette's `TestClient` uses `httpx2` (using `httpx` is deprecated and emits a warning).
+* **CI:** `.github/workflows/tests.yml` runs on every `push` and `pull_request`, on `ubuntu-latest` with Python 3.12: it installs `requirements-dev.txt` (with pip caching) and runs `python -m pytest -q`. Minimal permissions (`contents: read`). The README shows the workflow badge.

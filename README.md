@@ -1,5 +1,7 @@
 # Garage Stats API
 
+[![Tests](https://github.com/igorroldan/garage-stats-api/actions/workflows/tests.yml/badge.svg)](https://github.com/igorroldan/garage-stats-api/actions/workflows/tests.yml)
+
 Public automotive repair statistics served from an anonymized analytics snapshot, built by a daily batch ETL.
 
 A portfolio project (**Data Engineering + Back-end**) that simulates the analytics pipeline of a multi-tenant SaaS for auto repair shops: a nightly job reads the transactional database, strips personal data, aggregates the result into a **One Big Table in Parquet**, and a read-only **FastAPI + DuckDB** API answers questions like *"which models come back to the garage with the same problem?"*. There is no analytics server: the API queries the Parquet file directly.
@@ -173,6 +175,8 @@ python -m pytest -q
 
 Test tools (`pytest`, `httpx2`) are in `requirements-dev.txt`, which includes `requirements.txt`. The Docker image installs only `requirements.txt`.
 
+GitHub Actions ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs the same suite on Python 3.12 for every push and pull request.
+
 The test suite runs the real pipeline in a temporary folder and never touches `data/`.
 
 - **`tests/test_api.py`** covers:
@@ -193,7 +197,7 @@ The test suite runs the real pipeline in a temporary folder and never touches `d
 ```text
 app/        FastAPI app (main.py), response schemas, DuckDB queries over the Parquet file
 job/        seed_db.py (fake OLTP database) and build_obt.py (ETL -> Parquet)
-tests/      API and privacy tests
+tests/      API and privacy tests (run by GitHub Actions on every push/PR)
 docs/       Full design document (English and Portuguese)
 data/       Generated files (git-ignored)
 ```

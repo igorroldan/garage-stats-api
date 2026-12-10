@@ -31,6 +31,9 @@ Construir um projeto de portfólio de **Engenharia de Dados + Back-end** que sim
 
 ```text
 garage-stats-api/                # raiz do repositório (pasta local com o mesmo nome)
+├── .github/
+│   └── workflows/
+│       └── tests.yml            # CI: pytest em todo push/PR, Python 3.12
 ├── app/
 │   ├── __init__.py
 │   ├── main.py                  # Instância FastAPI, healthcheck, handler 503 e rotas públicas
@@ -60,7 +63,7 @@ garage-stats-api/                # raiz do repositório (pasta local com o mesmo
 └── README.md
 ```
 
-> CI (`.github/workflows/`) fica fora do escopo inicial; se for adicionado, entra depois em um commit separado.
+> CI foi adicionado depois da entrega inicial, em um commit separado (ver seção 4.4).
 
 ---
 
@@ -166,6 +169,7 @@ Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); 
 * `test_privacy.py`: nenhuma coluna PII, nenhuma coluna de ID (`id`/`*_id`), colunas exatamente iguais a uma allowlist (coluna nova exige revisão), todo grupo com `total_occurrences >= K_ANONYMITY_MIN`, grupos pequenos que existem na origem não aparecem no Parquet, nenhum valor PII da origem aparece no Parquet e métricas em faixas válidas.
 * Os testes não comparam médias com valores exatos, por causa das regras de arredondamento (seção 4.2).
 * O `TestClient` do Starlette usa `httpx2` (o uso de `httpx` está obsoleto e gera aviso).
+* **CI:** `.github/workflows/tests.yml` roda em todo `push` e `pull_request`, em `ubuntu-latest` com Python 3.12: instala `requirements-dev.txt` (com cache do pip) e executa `python -m pytest -q`. Permissões mínimas (`contents: read`). O README exibe o badge do workflow.
 
 ---
 
