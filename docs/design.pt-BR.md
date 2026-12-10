@@ -71,12 +71,14 @@ Criar as tabelas relacionais em `data/garage_saas.db`:
 
 **Parâmetros do seed (decididos):**
 
-* **Reprodutibilidade:** `Faker` com seed fixa (`SEED = 42`) e `random.seed(42)`. Rodar o script duas vezes gera o mesmo banco.
+* **Reprodutibilidade:** `Faker` com seed fixa (`SEED = 42`) e `random.seed(42)`. Rodar o script duas vezes gera o mesmo banco. As datas são deslocamentos a partir da **data de execução à meia-noite UTC** (não da hora atual): no mesmo dia o arquivo é idêntico byte a byte; em outro dia, as mesmas linhas aparecem com as datas deslocadas.
 * **Volume:** ~20 oficinas, ~600 clientes, ~800 veículos e **1.500 ordens de serviço**.
 * **Período:** `created_at` distribuído nos **últimos 12 meses** a partir da data de execução.
 * **Localização:** cidades/condados da Irlanda (ex.: Galway, Dublin, Cork, Athlone, Limerick); telefones e placas no formato irlandês (ex.: `241-G-1234`).
 * **Marcas/modelos:** catálogo fixo e realista (ex.: Toyota Corolla, Volkswagen Golf, Ford Focus, Hyundai Tucson, Skoda Octavia), com distribuição desigual de propósito para que alguns modelos raros fiquem abaixo do corte de k-anonimato.
-* **`issue_category`:** `brakes`, `engine`, `electrical`, `suspension`, `transmission`, `tyres`, `exhaust`, `cooling`, `nct_prep`, `routine_service`.
+* **`issue_category`:** `brakes`, `engine`, `electrical`, `suspension`, `transmission`, `tyres`, `exhaust`, `cooling`, `nct_prep`, `routine_service` (com pesos desiguais; `routine_service`, `tyres` e `brakes` são as mais comuns).
+* **`service_type` e `total_amount`:** cada categoria tem uma lista fixa de serviços (ex.: `brakes` → `brake pads replacement`) e uma faixa de preço em EUR (ex.: `transmission` 300–2500); o valor é sorteado na faixa.
+* **`created_at`:** texto ISO-8601 em UTC (`YYYY-MM-DD HH:MM:SS`), pois o SQLite não tem tipo timestamp nativo.
 * **`status`:** `completed` (~85%), `cancelled` (~10%), `in_progress` (~5%).
 * **Recorrência simulada:** cerca de 20% dos veículos voltam com a **mesma** `issue_category` dentro de 90 dias, para que a métrica de recorrência tenha sinal.
 
