@@ -1,0 +1,12 @@
+# Normalize line endings: LF in the repo and in the working tree (Docker/Linux friendly)
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary / generated files
+*.parquet binary
+*.db binary
+*.sqlite binary
