@@ -89,7 +89,9 @@ Criar as tabelas relacionais em `data/garage_saas.db`:
 3. **Regra de Privacidade (GDPR / Anonimização):**
    * Descartar completamente `full_name`, `phone`, `email`, `license_plate`, `business_name` e todos os IDs individuais (o `vehicle_id` é usado só internamente para calcular a recorrência e não vai para a saída).
    * Aplicar k-anonimato simples via constante única `K_ANONYMITY_MIN = 3`: todo grupo com `total_occurrences < K_ANONYMITY_MIN` é removido da OBT.
-4. Gravar `data/garage_stats_obt.parquet` com `COPY (...) TO ... (FORMAT parquet)` (sobrescreve o snapshot anterior).
+4. Gravar `data/garage_stats_obt.parquet` com `COPY (...) TO ... (FORMAT parquet)` (sobrescreve o snapshot anterior). A escrita vai para `garage_stats_obt.parquet.tmp` e depois é trocada com `os.replace`, para que a API nunca leia um arquivo pela metade.
+
+Constantes e valores (`RECURRENCE_WINDOW_DAYS`, `updated_at`, `K_ANONYMITY_MIN`) entram na query como parâmetros `?`; só os caminhos de arquivo (gerados pelo próprio script, nunca input de usuário) vão como literal, pois `ATTACH`/`COPY ... TO` não aceitam placeholder.
 
 **Estrutura da OBT** — granularidade: **uma linha por (`make`, `model`, `issue_category`)**.
 
@@ -102,7 +104,9 @@ Criar as tabelas relacionais em `data/garage_saas.db`:
 | `distinct_vehicles` | int | Nº de veículos distintos no grupo |
 | `avg_ticket_amount` | float | Média de `total_amount`, 2 casas decimais |
 | `recurrence_rate_pct` | float | Ver definição abaixo, 0–100, 1 casa decimal |
-| `updated_at` | timestamp (UTC) | Momento de execução do job |
+| `updated_at` | timestamp (UTC) | Momento de execução do job, em segundos; gravado como `TIMESTAMP` sem fuso com valor em UTC |
+
+Inteiros são gravados como `BIGINT` e decimais como `DOUBLE`. Os arredondamentos usam o `ROUND` do DuckDB (empates `.5` arredondam para longe do zero). A ordem das linhas no arquivo é `make, model, issue_category`.
 
 **Definição de `recurrence_rate_pct` (decidida):**
 
@@ -134,7 +138,7 @@ Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); 
 Siga esta ordem incremental. Ao concluir cada etapa, rode o que foi feito e faça um commit limpo com a mensagem indicada.
 
 **1. Setup inicial e estrutura base**
-Criar a estrutura de diretórios, `requirements.txt` (versões pinadas), `.gitignore` (ignorando `.venv/`, `__pycache__/`, `*.db`, `*.sqlite`, `data/*.parquet`, `*.bak`, `.claude/settings.local.json`) e `data/.gitkeep`.
+Criar a estrutura de diretórios, `requirements.txt` (versões pinadas), `.gitignore` (ignorando `.venv/`, `__pycache__/`, `*.db`, `*.sqlite`, `data/*.parquet`, `data/*.parquet.tmp`, `*.bak`, `.claude/settings.local.json`) e `data/.gitkeep`.
 Commit: `chore: setup initial project structure and dependencies`
 
 **2. Simulação do banco transacional (OLTP)**

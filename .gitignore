@@ -8,6 +8,7 @@ __pycache__/
 *.db
 *.sqlite
 data/*.parquet
+data/*.parquet.tmp
 
 # Local leftovers
 *.bak
