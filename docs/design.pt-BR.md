@@ -131,6 +131,17 @@ Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); 
 * `/stats/makes` soma `total_occurrences` e calcula `avg_ticket_amount` ponderado pelas ocorrências, agregando todas as categorias da marca.
 * `/stats/recurrences` usa `min_occurrences` para evitar que grupos pequenos apareçam no topo com taxas de 100%.
 
+**Camada de consultas (`app/queries.py`) — detalhes decididos:**
+
+* Cada função abre um DuckDB em memória, lê `read_parquet($path)` e usa **parâmetros nomeados** (`$make`, `$limit`, …) para tudo, inclusive o caminho do arquivo. Filtro opcional `None` casa com tudo; comparação via `lower()`.
+* Se o Parquet não existir, as funções levantam `DatasetNotFoundError`, que a API converte em 503. `get_updated_at` devolve `None` nesse caso (usado pelo `/health`).
+* Campos por endpoint:
+  * `/stats/makes`: `make`, `total_occurrences`, `avg_ticket_amount`. `distinct_vehicles` não é somado entre linhas da OBT, pois o mesmo veículo pode aparecer em várias categorias.
+  * `/stats/models`: uma linha por (`make`, `model`), agregando as categorias que passam pelo filtro: `make`, `model`, `total_occurrences`, `avg_ticket_amount`.
+  * `/stats/recurrences`: linhas da OBT como estão: `make`, `model`, `issue_category`, `total_occurrences`, `distinct_vehicles`, `recurrence_rate_pct`.
+* `avg_ticket_amount` agregado = `SUM(avg × ocorrências) / SUM(ocorrências)`, arredondado a 2 casas. Como parte de médias já arredondadas, pode diferir da média bruta em até ~0,005.
+* Desempates determinísticos: após a ordenação principal, `total_occurrences` desc (só em recurrences) e depois `make`, `model`, `issue_category` em ordem alfabética.
+
 ---
 
 ## 5. Roteiro de Desenvolvimento & Checkpoints de Commit
