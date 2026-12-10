@@ -1,0 +1,24 @@
+services:
+  # One-shot batch job: build the fake OLTP database, then the anonymized OBT.
+  etl:
+    build: .
+    image: garage-stats-api
+    command: ["sh", "-c", "python -m job.seed_db && python -m job.build_obt"]
+    volumes:
+      - ./data:/app/data
+
+  # Public read-only API; starts only after the ETL finished successfully.
+  api:
+    image: garage-stats-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro
+    depends_on:
+      etl:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

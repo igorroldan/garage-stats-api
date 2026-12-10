@@ -18,6 +18,10 @@ Construir um projeto de portfólio de **Engenharia de Dados + Back-end** que sim
 * **Linguagem:** **Python 3.12**, com dependências fixadas (versões pinadas) em `requirements.txt`.
 * **Camada de API:** **FastAPI** + **Uvicorn**, expondo endpoints de leitura (`GET`) com validação de parâmetros, metadados de atualização (`updated_at`) e documentação automática via Swagger (`/docs`).
 * **Empacotamento e Reprodutibilidade:** **Docker** e **Docker Compose** com dois serviços (`etl` para gerar os dados e `api` para servir os endpoints) compartilhando o volume `./data:/app/data`.
+  * Uma única imagem (`python:3.12-slim`, tag `garage-stats-api`) serve aos dois serviços; o `etl` só troca o comando.
+  * A extensão `sqlite` do DuckDB é instalada no build; o ETL roda com a rede desligada (`--network none`).
+  * A `api` monta `./data` como **somente leitura** (`:ro`) e tem `healthcheck` chamando `/health`.
+  * Um `.dockerignore` deixa fora do contexto de build tudo que não é `requirements.txt`, `app/` e `job/` (`.venv/`, `data/`, `.git/`, etc.).
 * **Controle de Versão (Git):** Arquivos gerados localmente (`*.db`, `*.sqlite`, `data/*.parquet`, `.venv/`) ficam no `.gitignore`. O repositório mantém apenas o código reproduzível, `Dockerfile`, `docker-compose.yml` e documentação.
 
 ---
@@ -46,6 +50,7 @@ garage-stats-api/                # raiz do repositório (pasta local com o mesmo
 │   └── test_privacy.py          # Garante ausência de PII e respeito ao k-anonimato no Parquet
 ├── CLAUDE.md                    # Instruções para o Claude Code
 ├── .gitignore
+├── .dockerignore
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt

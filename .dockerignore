@@ -1,0 +1,11 @@
+# Only requirements.txt, app/ and job/ are needed in the image.
+.git/
+.venv/
+.claude/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+docs/
+tests/
+*.bak
