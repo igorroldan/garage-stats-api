@@ -251,8 +251,16 @@ def write_database(db_path: Path, garages: list, customers: list, vehicles: list
     conn.close()
 
 
-def main() -> None:
-    """Seed the database with reproducible fake data."""
+def display_path(path: Path) -> Path:
+    """Show paths inside the project relative to its root; others as they are."""
+    try:
+        return path.relative_to(PROJECT_ROOT)
+    except ValueError:
+        return path
+
+
+def main(db_path: Path = DB_PATH) -> None:
+    """Seed the database with reproducible fake data (tests pass a temporary db_path)."""
     random.seed(SEED)
     Faker.seed(SEED)
     fake = Faker("en_IE")
@@ -266,9 +274,9 @@ def main() -> None:
     vehicles = build_vehicles(anchor.year)
     orders = build_service_orders([v[0] for v in vehicles], anchor)
 
-    write_database(DB_PATH, garages, customers, vehicles, orders)
+    write_database(db_path, garages, customers, vehicles, orders)
     print(
-        f"Seeded {DB_PATH.relative_to(PROJECT_ROOT)}: {len(garages)} garages, {len(customers)} customers, "
+        f"Seeded {display_path(db_path)}:{len(garages)} garages, {len(customers)} customers, "
         f"{len(vehicles)} vehicles, {len(orders)} service orders "
         f"({orders[0][6][:10]} -> {orders[-1][6][:10]})"
     )

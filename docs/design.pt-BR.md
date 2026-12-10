@@ -32,7 +32,7 @@ Construir um projeto de portfólio de **Engenharia de Dados + Back-end** que sim
 garage-stats-api/                # raiz do repositório (pasta local com o mesmo nome)
 ├── app/
 │   ├── __init__.py
-│   ├── main.py                  # Instância FastAPI, lifespan/healthcheck e rotas públicas
+│   ├── main.py                  # Instância FastAPI, healthcheck, handler 503 e rotas públicas
 │   ├── schemas.py               # Modelos Pydantic de resposta e metadados
 │   └── queries.py               # Consultas SQL executadas pelo DuckDB no Parquet
 ├── job/
@@ -41,11 +41,12 @@ garage-stats-api/                # raiz do repositório (pasta local com o mesmo
 │   └── build_obt.py             # Lê o SQLite, anonimiza, agrega e exporta garage_stats_obt.parquet
 ├── docs/
 │   ├── design.pt-BR.md          # Documento de design original (fonte de trabalho)
-│   └── design.md                # Versão em inglês, gerada no passo 7
+│   └── design.md                # Tradução para inglês (sem o roteiro da seção 5)
 ├── data/
 │   └── .gitkeep                 # Mantém a pasta no Git (arquivos .db e .parquet ignorados)
 ├── tests/
-│   ├── .gitkeep                 # Mantém a pasta no Git até o passo 7
+│   ├── __init__.py              # Faz `pytest` encontrar os pacotes app/ e job/ a partir da raiz
+│   ├── conftest.py              # Fixtures: roda seed + build_obt numa pasta temporária
 │   ├── test_api.py              # Testes dos endpoints (status codes, filtros, 503 sem Parquet)
 │   └── test_privacy.py          # Garante ausência de PII e respeito ao k-anonimato no Parquet
 ├── CLAUDE.md                    # Instruções para o Claude Code
@@ -155,6 +156,14 @@ Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); 
 * `avg_ticket_amount` agregado = `SUM(avg × ocorrências) / SUM(ocorrências)`, arredondado a 2 casas. Como parte de médias já arredondadas, pode diferir da média bruta em até ~0,005.
 * O caminho padrão do Parquet (`PARQUET_PATH`) é lido no momento da chamada, para que os testes possam apontar para outro arquivo.
 * Desempates determinísticos: após a ordenação principal, `total_occurrences` desc (só em recurrences) e depois `make`, `model`, `issue_category` em ordem alfabética.
+
+### 4.4. Testes (`tests/`)
+
+* Os testes nunca usam a pasta `data/`: uma fixture de sessão roda o pipeline real (`seed_db.main` + `build_obt.build_obt`) numa pasta temporária, e a API é apontada para esse Parquet. Para o cenário 503, a API é apontada para um arquivo inexistente.
+* `test_api.py`: `/health` com e sem dados, 503 em todo `/stats/*` sem Parquet, envelope (`updated_at` em UTC, `count`), ordenação, filtros sem diferenciar maiúsculas, filtro desconhecido ou malicioso (`count: 0`), limites de `Query` (422 fora, 200 nas bordas).
+* `test_privacy.py`: nenhuma coluna PII, nenhuma coluna de ID (`id`/`*_id`), colunas exatamente iguais a uma allowlist (coluna nova exige revisão), todo grupo com `total_occurrences >= K_ANONYMITY_MIN`, grupos pequenos que existem na origem não aparecem no Parquet, nenhum valor PII da origem aparece no Parquet e métricas em faixas válidas.
+* Os testes não comparam médias com valores exatos, por causa das regras de arredondamento (seção 4.2).
+* O `TestClient` do Starlette usa `httpx2` (o uso de `httpx` está obsoleto e gera aviso).
 
 ---
 
