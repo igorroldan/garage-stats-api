@@ -17,7 +17,7 @@ Build a **Data Engineering + Back-end** portfolio project that simulates the ana
   * `build_obt.py` runs the ETL **as SQL in DuckDB**, without pandas/pyarrow: it reads SQLite with `ATTACH` (DuckDB's `sqlite` extension) and writes Parquet with `COPY ... TO ... (FORMAT parquet)`. Python only orchestrates (paths, constants, parameters).
 * **Analytical modeling & storage format:** **OBT (One Big Table)** saved as **Apache Parquet** (`data/garage_stats_obt.parquet`), ready for fast reads with very low storage footprint (simulating object storage such as S3 / Cloudflare R2).
 * **Embedded analytical engine:** **DuckDB** embedded in the Python application, querying the `.parquet` file directly with SQL, with no external analytical database running 24/7.
-* **Language:** **Python 3.12**, with pinned dependency versions in `requirements.txt`.
+* **Language:** **Python 3.12**, with pinned dependency versions. `requirements.txt` holds only runtime dependencies (ETL + API) and is the only file installed in the Docker image; `requirements-dev.txt` includes `requirements.txt` and adds the test dependencies (`pytest`, `httpx2`).
 * **API layer:** **FastAPI** + **Uvicorn**, exposing read-only (`GET`) endpoints with parameter validation, freshness metadata (`updated_at`) and automatic Swagger documentation (`/docs`).
 * **Packaging and reproducibility:** **Docker** and **Docker Compose** with two services (`etl` to generate the data and `api` to serve the endpoints) sharing the volume `./data:/app/data`.
   * A single image (`python:3.12-slim`, tag `garage-stats-api`) serves both services; `etl` only overrides the command.
@@ -56,7 +56,8 @@ garage-stats-api/                # repository root (local folder with the same n
 ├── .dockerignore
 ├── Dockerfile
 ├── docker-compose.yml
-├── requirements.txt
+├── requirements.txt             # Runtime dependencies (installed in the image)
+├── requirements-dev.txt         # Runtime + test dependencies (local and CI)
 └── README.md
 ```
 

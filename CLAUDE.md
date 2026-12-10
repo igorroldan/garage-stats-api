@@ -15,7 +15,7 @@ Read it before any task. If a request conflicts with it, point out the conflict 
   3. The commit command ready to copy, using the exact message from the roadmap, e.g. `git add . ; git commit -m "chore: setup initial project structure and dependencies"`.
 - Only commit yourself if I explicitly say so for that step (e.g. "pode commitar").
 - Keep it simple: this is a portfolio piece, readability beats cleverness. No extra frameworks, ORMs or layers not listed in the blueprint.
-- When adding a dependency, add it to `requirements.txt` with a pinned version.
+- When adding a dependency, pin its version: runtime deps go in `requirements.txt`, test/dev-only deps in `requirements-dev.txt`.
 
 ## Stack and conventions
 - Python 3.12, type hints everywhere, PEP 8. Small functions with docstrings.
@@ -37,7 +37,7 @@ Always call tools as `python -m <tool>` (uvicorn, pytest, pip). On this Windows 
 # local (no Docker)
 python -m venv .venv
 .venv\Scripts\activate          # Windows  (Linux/Mac: source .venv/bin/activate)
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt   # runtime + tests
 python -m job.seed_db
 python -m job.build_obt
 python -m uvicorn app.main:app --reload    # docs at http://localhost:8000/docs

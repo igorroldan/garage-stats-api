@@ -15,7 +15,7 @@ Construir um projeto de portfólio de **Engenharia de Dados + Back-end** que sim
   * O `build_obt.py` faz o ETL **em SQL no DuckDB**, sem pandas/pyarrow: lê o SQLite com `ATTACH` (extensão `sqlite` do DuckDB) e grava o Parquet com `COPY ... TO ... (FORMAT parquet)`. O Python só orquestra (caminhos, constantes, parâmetros).
 * **Modelagem Analítica & Formato de Armazenamento:** **OBT (One Big Table)** salva em **Apache Parquet** (`data/garage_stats_obt.parquet`), pronta para leitura rápida e baixíssimo consumo de armazenamento (simulando armazenamento de objetos como S3 / Cloudflare R2).
 * **Engine Analítica Embutida:** **DuckDB** rodando embutido na aplicação Python, consultando o arquivo `.parquet` diretamente via SQL sem necessidade de banco analítico externo rodando 24/7.
-* **Linguagem:** **Python 3.12**, com dependências fixadas (versões pinadas) em `requirements.txt`.
+* **Linguagem:** **Python 3.12**, com dependências fixadas (versões pinadas). `requirements.txt` tem só as de runtime (ETL + API) e é o único instalado na imagem Docker; `requirements-dev.txt` inclui o `requirements.txt` e acrescenta as de teste (`pytest`, `httpx2`).
 * **Camada de API:** **FastAPI** + **Uvicorn**, expondo endpoints de leitura (`GET`) com validação de parâmetros, metadados de atualização (`updated_at`) e documentação automática via Swagger (`/docs`).
 * **Empacotamento e Reprodutibilidade:** **Docker** e **Docker Compose** com dois serviços (`etl` para gerar os dados e `api` para servir os endpoints) compartilhando o volume `./data:/app/data`.
   * Uma única imagem (`python:3.12-slim`, tag `garage-stats-api`) serve aos dois serviços; o `etl` só troca o comando.
@@ -54,7 +54,8 @@ garage-stats-api/                # raiz do repositório (pasta local com o mesmo
 ├── .dockerignore
 ├── Dockerfile
 ├── docker-compose.yml
-├── requirements.txt
+├── requirements.txt             # Dependências de runtime (instaladas na imagem)
+├── requirements-dev.txt         # Runtime + testes (uso local e CI)
 └── README.md
 ```
 

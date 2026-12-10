@@ -154,7 +154,7 @@ Requires Python 3.12.
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Windows  (Linux/macOS: source .venv/bin/activate)
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt   # runtime + test dependencies
 
 python -m job.seed_db                       # -> data/garage_saas.db
 python -m job.build_obt                     # -> data/garage_stats_obt.parquet
@@ -168,6 +168,8 @@ Commands are written as `python -m <tool>` on purpose: it always uses the active
 ```bash
 python -m pytest -q
 ```
+
+Test tools (`pytest`, `httpx2`) are in `requirements-dev.txt`, which includes `requirements.txt`. The Docker image installs only `requirements.txt`.
 
 The test suite runs the real pipeline in a temporary folder and never touches `data/`.
 
