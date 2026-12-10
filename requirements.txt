@@ -1,0 +1,8 @@
+duckdb==2.0.1
+Faker==40.69.0
+fastapi==0.166.0
+uvicorn==0.56.0
+
+# tests
+pytest==9.2.0
+httpx==0.29.0

@@ -1,0 +1,173 @@
+# Project Blueprint: Public Automotive Statistics API (Garage SaaS)
+
+## 1. Visão Geral e Objetivo
+Construir um projeto de portfólio de **Engenharia de Dados + Back-end** que simula o pipeline analítico de um SaaS multi-tenant de gestão de oficinas mecânicas (*auto repair shops / garages*).
+
+* **Problema resolvido:** Evitar consultas analíticas pesadas diretamente no banco transacional (OLTP) de produção e garantir privacidade/anonimização antes de expor estatísticas públicas.
+* **Solução:** Um pipeline *batch* diário extrai dados do banco relacional simulado, remove dados sensíveis (PII), agrega métricas em uma **OBT (One Big Table)** no formato colunar **Parquet**, e disponibiliza os resultados via uma **API REST pública** construída com **FastAPI** e **DuckDB** (custo próximo de zero, sem servidor analítico dedicado).
+
+---
+
+## 2. Decisões de Arquitetura & Stack Tecnológica
+
+* **Simulação do Banco Transacional (OLTP):** **SQLite** (`data/garage_saas.db`), modelado com tabelas normalizadas (`garages`, `customers`, `vehicles`, `service_orders`) contendo propositalmente dados pessoais (nomes, placas, telefones) para evidenciar a etapa de anonimização no ETL.
+* **Processamento Batch / ETL:** Scripts em **Python** (`job/seed_db.py` e `job/build_obt.py`) simulando uma rotina noturna de extração, limpeza, remoção de PII, anonimização por agregação mínima (`HAVING count >= N`) e geração de snapshot diário.
+  * O `build_obt.py` faz o ETL **em SQL no DuckDB**, sem pandas/pyarrow: lê o SQLite com `ATTACH` (extensão `sqlite` do DuckDB) e grava o Parquet com `COPY ... TO ... (FORMAT parquet)`. O Python só orquestra (caminhos, constantes, parâmetros).
+* **Modelagem Analítica & Formato de Armazenamento:** **OBT (One Big Table)** salva em **Apache Parquet** (`data/garage_stats_obt.parquet`), pronta para leitura rápida e baixíssimo consumo de armazenamento (simulando armazenamento de objetos como S3 / Cloudflare R2).
+* **Engine Analítica Embutida:** **DuckDB** rodando embutido na aplicação Python, consultando o arquivo `.parquet` diretamente via SQL sem necessidade de banco analítico externo rodando 24/7.
+* **Linguagem:** **Python 3.12**, com dependências fixadas (versões pinadas) em `requirements.txt`.
+* **Camada de API:** **FastAPI** + **Uvicorn**, expondo endpoints de leitura (`GET`) com validação de parâmetros, metadados de atualização (`updated_at`) e documentação automática via Swagger (`/docs`).
+* **Empacotamento e Reprodutibilidade:** **Docker** e **Docker Compose** com dois serviços (`etl` para gerar os dados e `api` para servir os endpoints) compartilhando o volume `./data:/app/data`.
+* **Controle de Versão (Git):** Arquivos gerados localmente (`*.db`, `*.sqlite`, `data/*.parquet`, `.venv/`) ficam no `.gitignore`. O repositório mantém apenas o código reproduzível, `Dockerfile`, `docker-compose.yml` e documentação.
+
+---
+
+## 3. Estrutura de Pastas do Projeto
+
+```text
+garage-stats-api/                # raiz do repositório (pasta local com o mesmo nome)
+├── app/
+│   ├── __init__.py
+│   ├── main.py                  # Instância FastAPI, lifespan/healthcheck e rotas públicas
+│   ├── schemas.py               # Modelos Pydantic de resposta e metadados
+│   └── queries.py               # Consultas SQL executadas pelo DuckDB no Parquet
+├── job/
+│   ├── __init__.py
+│   ├── seed_db.py               # Cria e popula o banco SQLite simulado (com dados fictícios/PII)
+│   └── build_obt.py             # Lê o SQLite, anonimiza, agrega e exporta garage_stats_obt.parquet
+├── docs/
+│   ├── design.pt-BR.md          # Documento de design original (fonte de trabalho)
+│   └── design.md                # Versão em inglês, gerada no passo 7
+├── data/
+│   └── .gitkeep                 # Mantém a pasta no Git (arquivos .db e .parquet ignorados)
+├── tests/
+│   ├── .gitkeep                 # Mantém a pasta no Git até o passo 7
+│   ├── test_api.py              # Testes dos endpoints (status codes, filtros, 503 sem Parquet)
+│   └── test_privacy.py          # Garante ausência de PII e respeito ao k-anonimato no Parquet
+├── CLAUDE.md                    # Instruções para o Claude Code
+├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+└── README.md
+```
+
+> CI (`.github/workflows/`) fica fora do escopo inicial; se for adicionado, entra depois em um commit separado.
+
+---
+
+## 4. Requisitos Funcionais e Regras de Negócio
+
+### 4.1. Banco de Origem Simulado (`job/seed_db.py`)
+
+Criar as tabelas relacionais em `data/garage_saas.db`:
+
+| Tabela | Colunas | PII |
+|---|---|---|
+| `garages` | `id, business_name, city, county` | `business_name` |
+| `customers` | `id, full_name, phone, email` | `full_name, phone, email` |
+| `vehicles` | `id, customer_id, license_plate, make, model, year` | `license_plate` |
+| `service_orders` | `id, garage_id, vehicle_id, service_type, issue_category, total_amount, created_at, status` | — |
+
+**Parâmetros do seed (decididos):**
+
+* **Reprodutibilidade:** `Faker` com seed fixa (`SEED = 42`) e `random.seed(42)`. Rodar o script duas vezes gera o mesmo banco.
+* **Volume:** ~20 oficinas, ~600 clientes, ~800 veículos e **1.500 ordens de serviço**.
+* **Período:** `created_at` distribuído nos **últimos 12 meses** a partir da data de execução.
+* **Localização:** cidades/condados da Irlanda (ex.: Galway, Dublin, Cork, Athlone, Limerick); telefones e placas no formato irlandês (ex.: `241-G-1234`).
+* **Marcas/modelos:** catálogo fixo e realista (ex.: Toyota Corolla, Volkswagen Golf, Ford Focus, Hyundai Tucson, Skoda Octavia), com distribuição desigual de propósito para que alguns modelos raros fiquem abaixo do corte de k-anonimato.
+* **`issue_category`:** `brakes`, `engine`, `electrical`, `suspension`, `transmission`, `tyres`, `exhaust`, `cooling`, `nct_prep`, `routine_service`.
+* **`status`:** `completed` (~85%), `cancelled` (~10%), `in_progress` (~5%).
+* **Recorrência simulada:** cerca de 20% dos veículos voltam com a **mesma** `issue_category` dentro de 90 dias, para que a métrica de recorrência tenha sinal.
+
+### 4.2. Pipeline Batch e Anonimização (`job/build_obt.py`)
+
+1. Ler os dados do SQLite via DuckDB (`INSTALL sqlite; LOAD sqlite; ATTACH 'data/garage_saas.db' AS oltp (TYPE sqlite, READ_ONLY)`).
+2. Considerar **apenas** ordens com `status = 'completed'`.
+3. **Regra de Privacidade (GDPR / Anonimização):**
+   * Descartar completamente `full_name`, `phone`, `email`, `license_plate`, `business_name` e todos os IDs individuais (o `vehicle_id` é usado só internamente para calcular a recorrência e não vai para a saída).
+   * Aplicar k-anonimato simples via constante única `K_ANONYMITY_MIN = 3`: todo grupo com `total_occurrences < K_ANONYMITY_MIN` é removido da OBT.
+4. Gravar `data/garage_stats_obt.parquet` com `COPY (...) TO ... (FORMAT parquet)` (sobrescreve o snapshot anterior).
+
+**Estrutura da OBT** — granularidade: **uma linha por (`make`, `model`, `issue_category`)**.
+
+| Coluna | Tipo | Definição |
+|---|---|---|
+| `make` | string | Marca do veículo |
+| `model` | string | Modelo do veículo |
+| `issue_category` | string | Categoria do problema |
+| `total_occurrences` | int | Nº de ordens concluídas no grupo (sempre `>= K_ANONYMITY_MIN`) |
+| `distinct_vehicles` | int | Nº de veículos distintos no grupo |
+| `avg_ticket_amount` | float | Média de `total_amount`, 2 casas decimais |
+| `recurrence_rate_pct` | float | Ver definição abaixo, 0–100, 1 casa decimal |
+| `updated_at` | timestamp (UTC) | Momento de execução do job |
+
+**Definição de `recurrence_rate_pct` (decidida):**
+
+> Percentual de veículos distintos do grupo que tiveram **2 ou mais ordens concluídas da mesma `issue_category` com intervalo de até 90 dias** entre ordens consecutivas.
+>
+> `recurrence_rate_pct = 100 × veículos_com_recorrência / distinct_vehicles`
+
+A janela de 90 dias fica numa constante (`RECURRENCE_WINDOW_DAYS = 90`).
+
+### 4.3. Endpoints da API Pública (`app/main.py`)
+
+Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); a diferença está na agregação e na ordenação. Toda resposta de `/stats/*` inclui `updated_at` e `count`. Se o Parquet não existir, a API responde **503** com mensagem clara.
+
+| Endpoint | Pergunta que responde | Parâmetros (validados com `Query`) | Ordenação |
+|---|---|---|---|
+| `GET /health` | A API está de pé e os dados existem? | — | — |
+| `GET /stats/makes` | Quais marcas são mais atendidas? | `limit` (1–50, padrão 10) | `total_occurrences` desc |
+| `GET /stats/models` | Volume e ticket médio por modelo | `make`, `issue_category` (opcionais, sem diferenciar maiúsculas), `limit` (1–100, padrão 20) | `total_occurrences` desc |
+| `GET /stats/recurrences` | Onde o problema mais volta? | `make`, `issue_category` (opcionais), `min_occurrences` (padrão 5, mínimo `K_ANONYMITY_MIN`), `limit` (1–100, padrão 20) | `recurrence_rate_pct` desc |
+
+* `/health` retorna `status`, `dataset_available` (bool) e `updated_at` (ou `null`). Retorna 200 mesmo sem Parquet, para que o container seja considerado vivo.
+* `/stats/makes` soma `total_occurrences` e calcula `avg_ticket_amount` ponderado pelas ocorrências, agregando todas as categorias da marca.
+* `/stats/recurrences` usa `min_occurrences` para evitar que grupos pequenos apareçam no topo com taxas de 100%.
+
+---
+
+## 5. Roteiro de Desenvolvimento & Checkpoints de Commit
+
+Siga esta ordem incremental. Ao concluir cada etapa, rode o que foi feito e faça um commit limpo com a mensagem indicada.
+
+**1. Setup inicial e estrutura base**
+Criar a estrutura de diretórios, `requirements.txt` (versões pinadas), `.gitignore` (ignorando `.venv/`, `__pycache__/`, `*.db`, `*.sqlite`, `data/*.parquet`, `*.bak`, `.claude/settings.local.json`) e `data/.gitkeep`.
+Commit: `chore: setup initial project structure and dependencies`
+
+**2. Simulação do banco transacional (OLTP)**
+Implementar `job/seed_db.py` criando o schema relacional em SQLite e populando os dados fictícios conforme os parâmetros da seção 4.1.
+Commit: `feat(job): add SQLite seed script to simulate SaaS transactional database`
+
+**3. Pipeline ETL, anonimização e geração da OBT em Parquet**
+Implementar `job/build_obt.py` conforme a seção 4.2 (filtro de status, remoção de PII, recorrência, k-anonimato, export Parquet), com o ETL em SQL no DuckDB (`ATTACH` do SQLite + `COPY` para Parquet).
+Commit: `feat(etl): build daily batch script to generate anonymized OBT in Parquet`
+
+**4. Camada de consultas analíticas com DuckDB**
+Implementar `app/queries.py` com funções SQL **parametrizadas** lendo `read_parquet(...)`.
+Commit: `feat(api): add DuckDB analytical queries over Parquet dataset`
+
+**5. Endpoints FastAPI e schemas**
+Implementar `app/schemas.py` e `app/main.py` com as rotas da seção 4.3, o 503 quando o Parquet não existir e os parâmetros validados via `Query`.
+Commit: `feat(api): implement public FastAPI endpoints and response schemas`
+
+**6. Containerização com Docker e Docker Compose**
+Criar `Dockerfile` e `docker-compose.yml` com o serviço `etl` (execução única: seed + build_obt) e o serviço `api` (`depends_on` com `condition: service_completed_successfully`), compartilhando `./data:/app/data`.
+O `Dockerfile` deve instalar a extensão `sqlite` do DuckDB **no build** (ex.: `RUN python -c "import duckdb; duckdb.execute('INSTALL sqlite')"`), para que o ETL não dependa de rede em runtime.
+Commit: `build(docker): add Dockerfile and docker-compose for one-command execution`
+
+**7. Testes automatizados e documentação de portfólio**
+* `tests/test_api.py`: status codes, filtros, limites de `Query` e 503 sem Parquet.
+* `tests/test_privacy.py`: nenhuma coluna PII no Parquet e todo grupo com `total_occurrences >= K_ANONYMITY_MIN`.
+* `README.md` completo em inglês: diagrama do fluxo, justificativa da arquitetura (OLTP vs OLAP, OBT, Parquet, DuckDB, anonimização GDPR), instruções com e sem Docker e exemplos de resposta JSON.
+* `docs/design.md`: tradução fiel para inglês da versão final de `docs/design.pt-BR.md` (mesma estrutura e decisões; sem a seção 5 de roteiro, que é processo interno).
+* O README resume as justificativas e aponta para `docs/design.md` (EN) e `docs/design.pt-BR.md` (PT-BR) como referência completa.
+* O README deve ter uma seção **"Key design decisions"** logo após a visão geral, com 4–6 bullets no formato *decisão → motivo → trade-off*, legível em ~30 segundos. Cobrir no mínimo:
+  * Batch OLTP → OLAP separado, em vez de consultar o banco transacional → protege a produção → dados com atraso de até 24h.
+  * OBT em vez de modelo estrela → consultas simples e rápidas para poucos endpoints → redundância e menos flexibilidade para novas análises.
+  * Parquet em vez de CSV/banco → colunar, comprimido, pronto para object storage (S3/R2) → não é editável linha a linha.
+  * DuckDB embutido em vez de Postgres/warehouse → custo de infraestrutura próximo de zero → não serve para escrita concorrente nem para volumes muito grandes.
+  * Anonimização no ETL (remoção de PII + k-anonimato `K_ANONYMITY_MIN = 3`) → a API nunca toca dado pessoal → grupos raros somem das estatísticas.
+  * Os bullets devem refletir as decisões finais de `docs/design.pt-BR.md`; se alguma mudou durante o desenvolvimento, ajustar o texto.
+
+Commit: `docs: add comprehensive README and automated API/privacy tests`

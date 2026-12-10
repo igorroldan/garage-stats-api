@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated data (rebuilt by job/seed_db.py and job/build_obt.py)
+*.db
+*.sqlite
+data/*.parquet
+
+# Local leftovers
+*.bak
+
+# Claude Code local settings
+.claude/settings.local.json
