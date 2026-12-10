@@ -131,6 +131,14 @@ Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); 
 * `/stats/makes` soma `total_occurrences` e calcula `avg_ticket_amount` ponderado pelas ocorrências, agregando todas as categorias da marca.
 * `/stats/recurrences` usa `min_occurrences` para evitar que grupos pequenos apareçam no topo com taxas de 100%.
 
+**API (`app/main.py` e `app/schemas.py`) — detalhes decididos:**
+
+* Respostas de `/stats/*` têm o envelope `{ "updated_at", "count", "data": [...] }`.
+* `updated_at` é serializado em ISO-8601 com fuso UTC explícito (ex.: `2026-12-10T10:18:10Z`).
+* Parâmetros fora dos limites retornam **422** (validação padrão do FastAPI). `make` e `issue_category` aceitam 1–50 caracteres; valores que não existem retornam 200 com `count: 0`.
+* Sem Parquet, `/stats/*` retorna **503** com `{"detail": "Dataset not available yet: ..."}`, via um exception handler de `DatasetNotFoundError`.
+* O limite mínimo de `min_occurrences` usa o mesmo `K_ANONYMITY_MIN` importado de `job/build_obt.py` (constante única).
+
 **Camada de consultas (`app/queries.py`) — detalhes decididos:**
 
 * Cada função abre um DuckDB em memória, lê `read_parquet($path)` e usa **parâmetros nomeados** (`$make`, `$limit`, …) para tudo, inclusive o caminho do arquivo. Filtro opcional `None` casa com tudo; comparação via `lower()`.
@@ -140,6 +148,7 @@ Todos os endpoints leem a **mesma OBT** (mantendo o conceito de One Big Table); 
   * `/stats/models`: uma linha por (`make`, `model`), agregando as categorias que passam pelo filtro: `make`, `model`, `total_occurrences`, `avg_ticket_amount`.
   * `/stats/recurrences`: linhas da OBT como estão: `make`, `model`, `issue_category`, `total_occurrences`, `distinct_vehicles`, `recurrence_rate_pct`.
 * `avg_ticket_amount` agregado = `SUM(avg × ocorrências) / SUM(ocorrências)`, arredondado a 2 casas. Como parte de médias já arredondadas, pode diferir da média bruta em até ~0,005.
+* O caminho padrão do Parquet (`PARQUET_PATH`) é lido no momento da chamada, para que os testes possam apontar para outro arquivo.
 * Desempates determinísticos: após a ordenação principal, `total_occurrences` desc (só em recurrences) e depois `make`, `model`, `issue_category` em ordem alfabética.
 
 ---

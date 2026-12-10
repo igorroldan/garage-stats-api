@@ -31,15 +31,17 @@ Read it before any task. If a request conflicts with it, point out the conflict 
 - `tests/test_privacy.py` must fail if any PII column appears in the Parquet or any group is below the threshold.
 
 ## Commands
+Always call tools as `python -m <tool>` (uvicorn, pytest, pip). On this Windows machine, Smart App Control blocks the unsigned `.exe` launchers that pip creates in `.venv\Scripts`. Use the same form in the README.
+
 ```bash
 # local (no Docker)
 python -m venv .venv
 .venv\Scripts\activate          # Windows  (Linux/Mac: source .venv/bin/activate)
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python -m job.seed_db
 python -m job.build_obt
-uvicorn app.main:app --reload    # docs at http://localhost:8000/docs
-pytest -q
+python -m uvicorn app.main:app --reload    # docs at http://localhost:8000/docs
+python -m pytest -q
 
 # Docker
 docker compose up --build

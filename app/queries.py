@@ -5,7 +5,7 @@ All values, including the file path and user filters, are bound as named paramet
 ($name); no SQL is ever built from user input.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,13 +21,19 @@ class DatasetNotFoundError(FileNotFoundError):
     """Raised when the OBT Parquet file has not been generated yet."""
 
 
-def dataset_exists(parquet_path: Path = PARQUET_PATH) -> bool:
+def _resolve(parquet_path: Path | None) -> Path:
+    """Use the given path or, if None, the module-level PARQUET_PATH (read at call time)."""
+    return parquet_path if parquet_path is not None else PARQUET_PATH
+
+
+def dataset_exists(parquet_path: Path | None = None) -> bool:
     """Return True if the OBT Parquet file exists."""
-    return parquet_path.is_file()
+    return _resolve(parquet_path).is_file()
 
 
-def _fetch_all(sql: str, params: dict[str, Any], parquet_path: Path) -> list[Row]:
+def _fetch_all(sql: str, params: dict[str, Any], parquet_path: Path | None) -> list[Row]:
     """Run a parameterized query against the Parquet file and return rows as dicts."""
+    parquet_path = _resolve(parquet_path)
     if not dataset_exists(parquet_path):
         raise DatasetNotFoundError(f"{parquet_path.name} not found. Run `python -m job.build_obt` first.")
     with duckdb.connect() as con:
@@ -36,15 +42,19 @@ def _fetch_all(sql: str, params: dict[str, Any], parquet_path: Path) -> list[Row
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
-def get_updated_at(parquet_path: Path = PARQUET_PATH) -> datetime | None:
-    """Return the snapshot's updated_at (UTC), or None if the dataset does not exist."""
+def get_updated_at(parquet_path: Path | None = None) -> datetime | None:
+    """Return the snapshot's updated_at as a UTC-aware datetime, or None if there is no dataset.
+
+    The Parquet stores a naive TIMESTAMP whose value is UTC; the timezone is attached here.
+    """
     if not dataset_exists(parquet_path):
         return None
     rows = _fetch_all("SELECT MAX(updated_at) AS updated_at FROM read_parquet($path)", {}, parquet_path)
-    return rows[0]["updated_at"]
+    updated_at = rows[0]["updated_at"]
+    return updated_at.replace(tzinfo=UTC) if updated_at is not None else None
 
 
-def get_makes(limit: int, parquet_path: Path = PARQUET_PATH) -> list[Row]:
+def get_makes(limit: int, parquet_path: Path | None = None) -> list[Row]:
     """Most serviced makes: occurrences summed over all models and categories.
 
     avg_ticket_amount is weighted by total_occurrences of each OBT row.
@@ -66,7 +76,7 @@ def get_models(
     make: str | None,
     issue_category: str | None,
     limit: int,
-    parquet_path: Path = PARQUET_PATH,
+    parquet_path: Path | None = None,
 ) -> list[Row]:
     """Volume and weighted average ticket per (make, model).
 
@@ -94,7 +104,7 @@ def get_recurrences(
     issue_category: str | None,
     min_occurrences: int,
     limit: int,
-    parquet_path: Path = PARQUET_PATH,
+    parquet_path: Path | None = None,
 ) -> list[Row]:
     """OBT rows where problems come back most, sorted by recurrence_rate_pct.
 
