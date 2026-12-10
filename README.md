@@ -147,6 +147,8 @@ docker compose up --build
 
 The image installs DuckDB's `sqlite` extension at build time, so the ETL needs no network at runtime.
 
+Both containers run as the unprivileged user `app` (UID 1000), and the application code is read-only for that user. On a Linux host, `./data` must be writable by UID 1000; this is already the case if your user is the first one on the machine. Docker Desktop (Windows/macOS) needs nothing.
+
 ### Without Docker
 
 Requires Python 3.12.

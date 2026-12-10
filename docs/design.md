@@ -21,7 +21,8 @@ Build a **Data Engineering + Back-end** portfolio project that simulates the ana
 * **API layer:** **FastAPI** + **Uvicorn**, exposing read-only (`GET`) endpoints with parameter validation, freshness metadata (`updated_at`) and automatic Swagger documentation (`/docs`).
 * **Packaging and reproducibility:** **Docker** and **Docker Compose** with two services (`etl` to generate the data and `api` to serve the endpoints) sharing the volume `./data:/app/data`.
   * A single image (`python:3.12-slim`, tag `garage-stats-api`) serves both services; `etl` only overrides the command.
-  * DuckDB's `sqlite` extension is installed at build time; the ETL runs with networking disabled (`--network none`).
+  * Containers run as the unprivileged user `app` (UID 1000). Dependencies and code (`/app`) are owned by root, so the process can only read them. On Linux hosts, the `./data` folder must be writable by UID 1000 (the default user on most distributions); Docker Desktop (Windows/macOS) does not need this.
+  * DuckDB's `sqlite` extension is installed at build time, already as `app` (it lives in `~/.duckdb`); the ETL runs with networking disabled (`--network none`).
   * `api` mounts `./data` **read-only** (`:ro`) and has a `healthcheck` calling `/health`.
   * A `.dockerignore` keeps everything except `requirements.txt`, `app/` and `job/` out of the build context (`.venv/`, `data/`, `.git/`, etc.).
 * **Version control (Git):** Locally generated files (`*.db`, `*.sqlite`, `data/*.parquet`, `.venv/`) are in `.gitignore`. The repository keeps only reproducible code, `Dockerfile`, `docker-compose.yml` and documentation.
