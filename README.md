@@ -154,17 +154,19 @@ Requires Python 3.12.
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Windows  (Linux/macOS: source .venv/bin/activate)
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
-python -m job.seed_db             # -> data/garage_saas.db
-python -m job.build_obt           # -> data/garage_stats_obt.parquet
-uvicorn app.main:app --reload     # -> http://localhost:8000/docs
+python -m job.seed_db                       # -> data/garage_saas.db
+python -m job.build_obt                     # -> data/garage_stats_obt.parquet
+python -m uvicorn app.main:app --reload     # -> http://localhost:8000/docs
 ```
+
+Commands are written as `python -m <tool>` on purpose: it always uses the active virtualenv's interpreter, and it works where security policies (such as Windows Smart App Control) block the unsigned `.exe` launchers pip creates.
 
 ## Tests
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
 The test suite runs the real pipeline in a temporary folder and never touches `data/`.

@@ -1,7 +1,7 @@
 """Public, read-only API serving anonymized garage statistics from the OBT Parquet snapshot.
 
 Run from the project root:
-    uvicorn app.main:app --reload     # docs at http://localhost:8000/docs
+    python -m uvicorn app.main:app --reload     # docs at http://localhost:8000/docs
 """
 
 from typing import Annotated, Any
