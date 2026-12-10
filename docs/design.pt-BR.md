@@ -60,6 +60,7 @@ garage-stats-api/                # raiz do repositório (pasta local com o mesmo
 ├── docker-compose.yml
 ├── requirements.txt             # Dependências de runtime (instaladas na imagem)
 ├── requirements-dev.txt         # Runtime + testes (uso local e CI)
+├── LICENSE                      # Licença MIT
 └── README.md
 ```
 

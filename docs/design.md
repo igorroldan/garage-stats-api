@@ -62,6 +62,7 @@ garage-stats-api/                # repository root (local folder with the same n
 ├── docker-compose.yml
 ├── requirements.txt             # Runtime dependencies (installed in the image)
 ├── requirements-dev.txt         # Runtime + test dependencies (local and CI)
+├── LICENSE                      # MIT License
 └── README.md
 ```
 

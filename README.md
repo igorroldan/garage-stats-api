@@ -212,3 +212,7 @@ The full design (data model, metric definitions, privacy rules, API contract and
 
 - [`docs/design.md`](docs/design.md) (English)
 - [`docs/design.pt-BR.md`](docs/design.pt-BR.md) (Portuguese, the working version)
+
+## License
+
+[MIT](LICENSE)
